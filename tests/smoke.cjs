@@ -534,7 +534,10 @@ async function checkERPFields(page) {
 
   // 153 desmarcado: pendência zerada no cálculo e no acompanhamento.
   await field('f153').uncheck();
+  assert.equal((await cells('701'))[9], '20'); // Necessidade de 140 Cx limitada ao saldo do CD.
+  await field('f164').uncheck();
   assert.equal((await cells('701'))[9], '140');
+  await field('f164').check();
   assert.equal(await page.locator('#pendingSummary').innerText(), 'Pedidos pendentes: 0 itens / 0');
   await field('f153').check();
   assert.equal((await cells('701'))[9], '0');
