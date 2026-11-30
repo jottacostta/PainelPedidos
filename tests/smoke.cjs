@@ -244,6 +244,28 @@ async function checkRuptureCD(page) {
   await page.locator('#hideNegative').check();
 }
 
+async function checkManualSemMix(page) {
+  const produto = { codigo: '1915099', descricao: 'BACON PERNIL GOLDEN PORKS', quantidadeCaixa: 1,
+    estoqueLojaUnidade: 0, vendaUnidade: 13.014, estoqueCDCaixa: 173, abc: 'C',
+    pasta: 'SALGADOS', alertasCadastro: ['SEM CADASTRO MIX'] };
+  const ruptura = { ...produto, codigo: '1915100', estoqueCDCaixa: 0 };
+  await page.locator('#backupFile').setInputFiles({name:'salgados.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({products:[produto,ruptura]}))});
+  await page.locator('#hideZero').uncheck();
+  const linha = page.locator('#rows tr').filter({hasText:'1915099'});
+  await linha.locator('[data-edit-code]').click();
+  await page.locator('#manualEditValue').fill('50');
+  await page.locator('#saveManualEdit').click();
+  await page.locator('#suggestBtn').click();
+  const sugerido = page.locator('#suggestionRows tr').filter({hasText:'1915099'});
+  assert.equal(await sugerido.locator('td').nth(6).innerText(),'50');
+  await page.locator('#hideRuptureCD').check();
+  assert.equal(await page.locator('#rows tr').filter({hasText:'1915100'}).count(),0);
+  assert.equal(await linha.count(),1);
+  await page.locator('#hideRuptureCD').uncheck();
+  assert.equal(await page.locator('#rows tr').filter({hasText:'1915100'}).count(),1);
+}
+
 async function checkERPBoxSize(page) {
   const codes = ['101', '102', '103', '104'];
   const base = {
@@ -821,6 +843,7 @@ async function checkViewport(browser, width) {
       await checkInvalidERP(page);
       await checkManualCalculator(page);
       await checkRuptureCD(page);
+      await checkManualSemMix(page);
       await checkERPBoxSize(page);
       await checkDynamicABC(page);
       await checkInferredFolders(page);
