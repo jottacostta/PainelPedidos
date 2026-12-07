@@ -245,8 +245,14 @@ async function checkRuptureCD(page) {
   await page.locator('#onlyRupture').check();
   await page.locator('#suggestBtn').click();
   const ajusteZero = page.locator('#suggestionRows tr').filter({ hasText: 'PEDIDO NEGATIVO COM TRANSITO' });
-  assert.equal(await ajusteZero.locator('td').nth(6).innerText(), '0');
-  assert.match(await ajusteZero.innerText(), /Ajuste manual · Pedido CD/);
+  assert.equal(await ajusteZero.count(), 0);
+  await page.evaluate(() => {
+    window.print = () => {
+      window.hostsImpressos = Array.from(document.querySelectorAll('#suggestionRows tr'), tr => tr.cells[1].textContent);
+    };
+  });
+  await page.locator('#printSuggestions').click();
+  assert.deepEqual(await page.evaluate(() => window.hostsImpressos), ['02']);
   await page.locator('#onlyRupture').uncheck();
   await page.locator('#hideZero').uncheck();
   await page.locator('#hideNegative').check();
@@ -588,6 +594,12 @@ async function checkERPFields(page) {
   assert.equal(await (await row('703')).count(), 0);
   await page.locator('#onlyDirect').uncheck();
   assert.equal(await (await row('703')).count(), 1);
+  await (await row('702')).locator('[data-edit-direct]').click();
+  await page.locator('#manualEditValue').fill('0');
+  await page.locator('#saveManualEdit').click();
+  assert.equal(await diretoManual.count(), 0);
+  await page.locator('#suggestBtn').click();
+  assert.equal(await diretoManual.count(), 0);
 
   // ERP antigo (sem 001, 003 e 052): campos aparecem como não encontrados e o cálculo segue por caixas.
   await page.locator('#erpFile').setInputFiles(path.join(__dirname, 'fixture-erp.xls'));
