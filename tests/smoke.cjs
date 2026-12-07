@@ -241,6 +241,14 @@ async function checkRuptureCD(page) {
   await page.locator('#manualEditValue').fill('0');
   await page.locator('#saveManualEdit').click();
   assert.equal(await transit.locator('.product-alerts').innerText(), 'ALERTA CADASTRAL EXISTENTE');
+  await page.locator('#hideZero').check();
+  await page.locator('#onlyRupture').check();
+  await page.locator('#suggestBtn').click();
+  const ajusteZero = page.locator('#suggestionRows tr').filter({ hasText: 'PEDIDO NEGATIVO COM TRANSITO' });
+  assert.equal(await ajusteZero.locator('td').nth(6).innerText(), '0');
+  assert.match(await ajusteZero.innerText(), /Ajuste manual · Pedido CD/);
+  await page.locator('#onlyRupture').uncheck();
+  await page.locator('#hideZero').uncheck();
   await page.locator('#hideNegative').check();
 }
 
@@ -569,6 +577,14 @@ async function checkERPFields(page) {
   assert.match((await cells('702'))[16], /19 Cx.*MANUAL/);
   assert.deepEqual((await cells('702')).slice(13, 16), ['0', '19', '19']);
   assert.equal((await cells('702'))[9], '0');
+  await page.locator('#onlyZero').check();
+  await page.locator('#onlyRupture').check();
+  await page.locator('#suggestBtn').click();
+  const diretoManual = page.locator('#suggestionRows tr').filter({hasText:'702'});
+  assert.equal(await diretoManual.locator('td').nth(6).innerText(),'19');
+  assert.match(await diretoManual.innerText(),/Ajuste manual · Pedido Direto/);
+  await page.locator('#onlyZero').uncheck();
+  await page.locator('#onlyRupture').uncheck();
   assert.equal(await (await row('703')).count(), 0);
   await page.locator('#onlyDirect').uncheck();
   assert.equal(await (await row('703')).count(), 1);
