@@ -458,6 +458,30 @@ async function checkScopedABC(page) {
   await page.locator('#suggestBtn').click();
   assert.match(await page.locator('#suggestionRows').innerText(), /PERFUMARIA A/);
 
+  const curva = letra => page.locator('input[data-curva="' + letra + '"]');
+  const hostsSugeridos = () => page.locator('#suggestionRows tr td:nth-child(2)').allTextContents();
+  assert(await curva('A').isChecked());
+  await curva('B').check();
+  assert.deepEqual(await hosts(), ['502', '503']);
+  assert.deepEqual(await hostsSugeridos(), ['502', '503']);
+  await page.locator('#onlyRupture').check();
+  await page.locator('#suggestBtn').click();
+  assert.deepEqual(await hostsSugeridos(), ['502', '503']);
+  await page.evaluate(() => {
+    window.print = () => { window.curvasImpressas = Array.from(document.querySelectorAll('#suggestionRows td:nth-child(5)'), td => td.textContent); };
+  });
+  await page.locator('#printSuggestions').click();
+  assert.deepEqual(await page.evaluate(() => window.curvasImpressas), ['A', 'B']);
+  await curva('A').uncheck();
+  await curva('C').check();
+  assert.deepEqual(await hosts(), ['503', '504']);
+  await curva('B').uncheck();
+  assert.deepEqual(await hosts(), ['504']);
+  await curva('C').uncheck();
+  assert.deepEqual(await hosts(), ['502', '503', '504']);
+  await page.locator('#onlyRupture').uncheck();
+  await page.locator('[data-abc-filter="A"]').click();
+
   await page.locator('#supplierFilter').selectOption('FORNECEDOR B');
   assert.deepEqual(await hosts(), ['503', '504']);
   assert.equal(await page.locator('#abcCountAll').innerText(), '2');

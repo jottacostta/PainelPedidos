@@ -390,7 +390,11 @@ footer { padding: 3px 0; color: var(--muted); font-size: 12px; }
 <div class="filters" id="filters">
 <button data-filter="" class="active">TODOS</button><button data-filter="CONSERVAS">CONSERVAS</button><button data-filter="CEREAIS">CEREAIS</button><button data-filter="LIMPEZA">LIMPEZA</button><button data-filter="PRODUTOS INFLAMAVEIS">INFLAMÁVEIS</button><button data-filter="ALIM_MASSAS">ALIM MASSAS</button><button data-filter="BEBIDAS_BISCOITO">BEBIDAS</button><button data-filter="PERFUMARIA">PERFUMARIA</button><button data-filter="LATICINIOS">LATICÍNIOS</button><button data-filter="AÇOUGUE">AÇOUGUE</button><button data-filter="EMBUTIDOS AÇOUGUE">EMBUTIDOS</button><button data-filter="SALGADOS">SALGADOS</button><button data-filter="CDS">CDS</button><button data-filter="DIRETO">DIRETO</button><button data-filter="MATRIZ">MATRIZ</button>
 </div>
-          <div class="order-filters" aria-label="Filtros do pedido CD e ruptura"><label><input id="hideNegative" type="checkbox" checked> Ocultar pedidos negativos</label><label><input id="hideRuptureCD" type="checkbox"> Ocultar Ruptura CD</label><label><input id="hideZero" type="checkbox" checked> Ocultar pedidos zerados</label><label><input id="onlyNegative" type="checkbox"> Somente pedidos negativos</label><label><input id="onlyZero" type="checkbox"> Somente pedidos zerados</label><label><input id="onlyDirect" type="checkbox"> Somente pedidos de fornecedor direto</label><label class="rupture-toggle"><input id="onlyRupture" type="checkbox"> Somente rupturas</label><span class="small">Os filtros de quantidade consideram o canal de abastecimento do produto.</span></div>
+          <div class="order-filters" aria-label="Filtros do pedido CD e ruptura"><label><input id="hideNegative" type="checkbox" checked> Ocultar pedidos negativos</label><label><input id="hideRuptureCD" type="checkbox"> Ocultar Ruptura CD</label><label><input id="hideZero" type="checkbox" checked> Ocultar pedidos zerados</label><label><input id="onlyNegative" type="checkbox"> Somente pedidos negativos</label><label><input id="onlyZero" type="checkbox"> Somente pedidos zerados</label><label><input id="onlyDirect" type="checkbox"> Somente pedidos de fornecedor direto</label><label class="rupture-toggle"><input id="onlyRupture" type="checkbox"> Somente rupturas</label>
+            <label><input type="checkbox" data-curva="A"> Curva A</label>
+            <label><input type="checkbox" data-curva="B"> Curva B</label>
+            <label><input type="checkbox" data-curva="C"> Curva C</label>
+            <span class="small">Os filtros de quantidade consideram o canal de abastecimento do produto.</span></div>
         </div>
       </details>
     </div>
@@ -928,9 +932,17 @@ function sugestaoAtual(p){
  return temAjusteManual(p)?pedido:quantidadeSugerida(p,pedido);
 }
 function valorPedidoAtual(p){return sugestaoAtual(p)*Math.max(0,num(p.valorCaixaCalculo??p.valorCaixa))}
-let selectedAbc="";
+const curvasSelecionadas=new Set();
 function confirmedCurve(p){return (p.alertasCadastro||[]).includes("SEM CLASSIFICAÇÃO ABC")?"":String(p.abc||"").trim().toUpperCase()}
-function updateAbcControls(base){for(const key of ["A","B","C"])$("abcCount"+key).textContent=fmt.format(base.filter(p=>confirmedCurve(p)===key).length);$("abcCountAll").textContent=fmt.format(base.length);document.querySelectorAll("[data-abc-filter]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.abcFilter===selectedAbc)))}
+function updateAbcControls(base){
+ for(const curva of ["A","B","C"])$("abcCount"+curva).textContent=fmt.format(base.filter(p=>confirmedCurve(p)===curva).length);
+ $("abcCountAll").textContent=fmt.format(base.length);
+ document.querySelectorAll("[data-abc-filter]").forEach(botao=>{
+  const curva=botao.dataset.abcFilter;
+  botao.setAttribute("aria-pressed",String(curva?curvasSelecionadas.has(curva):curvasSelecionadas.size===0));
+ });
+ document.querySelectorAll("input[data-curva]").forEach(campo=>{campo.checked=curvasSelecionadas.has(campo.dataset.curva)});
+}
 function produtosDoGrupo(){
  let arr=state.products;
  if(state.filter==="CDS")arr=arr.filter(p=>!fornecedorDireto(p)&&(!campoAtivo("f164")||num(p.estoqueCDCaixa)>=1)&&num(p.estoqueLojaUnidade)<=3).sort((a,b)=>norm(a.pasta).localeCompare(norm(b.pasta)));
@@ -978,7 +990,7 @@ function operationalProducts(){
  return produtosPesquisados().filter(atendeFiltrosDePedido);
 }
 function filtrarCurva(produtos){
- return selectedAbc?produtos.filter(p=>confirmedCurve(p)===selectedAbc):produtos;
+ return curvasSelecionadas.size?produtos.filter(p=>curvasSelecionadas.has(confirmedCurve(p))):produtos;
 }
 function visible(){
  let arr=filtrarCurva(operationalProducts());
@@ -1136,7 +1148,22 @@ function recalcularCampos(){
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function csv(){const cols=[["HOST","codigo"],["PRODUTO","descricao"],["FORNECEDOR","fornecedor"],["ABC","abc"],["PASTA","pasta"],["VENDA","vendaUnidade"],["DIAS_COM_VENDA","diasVendaERP"],["ESTOQUE_LOJA","estoqueLojaUnidade"],["PENDENTE","pendenteCaixa"],["TRANSITO","transitoCaixa"],["ESTOQUE_CD","estoqueCDCaixa"],["PEDIDO_CD","pedidoFinalArredondado"],["PEDIDO_SUGERIDO","pedidoSugestao"],["VALOR_PEDIDO","valorPedido"],["ALERTAS","alertasCadastro"],["VALOR_VENDA","valorVendaERP"],["CUSTO_VENDA","custoVendaERP"],["MARGEM","margemVenda"],["ESTOQUE_CUSTO","estoqueCustoERP"],["ORIGEM_VALOR_CAIXA","origemValorCaixa"],["UNIDADE_PEDIDO","unidadePedido"],["UNIDADE_VENDA_ESTOQUE","unidadeBase"],["PEDIDO_DIRETO","pedidoDireto"]];const q=v=>`"${String(Array.isArray(v)?v.join(" | "):v??"").replace(/"/g,'""')}"`;const out=[cols.map(x=>x[0]).join(";"),...visible().map(p=>cols.map(c=>q(c[1]==="unidadePedido"?unidadePedido(p):c[1]==="unidadeBase"?(unidadePedido(p)==="Kg"?"Kg":"UN"):c[1]==="pedidoFinalArredondado"?quantidadeExibida(p,pedidoFinalAtual(p)):c[1]==="pedidoDireto"?quantidadeExibida(p,pedidoDiretoAtual(p)):c[1]==="pedidoSugestao"?quantidadeExibida(p,sugestaoAtual(p)):c[1]==="valorPedido"?valorPedidoAtual(p):c[1]==="alertasCadastro"?alertasProduto(p):c[1]==="pendenteCaixa"?quantidadeExibida(p,pendenteUsado(p)):c[1]==="transitoCaixa"?quantidadeExibida(p,transitoUsado(p)):c[1]==="estoqueCDCaixa"?quantidadeExibida(p,p.estoqueCDCaixa):c[1]==="margemVenda"?(p.margemVenda==null?"":pct(p.margemVenda)):p[c[1]])).join(";"))].join("\r\n");const blob=new Blob(["\uFEFF"+out],{type:"text/csv;charset=utf-8"});download(blob,"JBS_REPOSICAO_"+new Date().toISOString().slice(0,10)+".csv")}
 function download(blob,name){const a=document.createElement("a"),u=URL.createObjectURL(blob);a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),2000)}
-document.querySelectorAll("[data-abc-filter]").forEach(btn=>btn.addEventListener("click",()=>{selectedAbc=btn.dataset.abcFilter;state.page=0;logisticsPage=0;limparSugestoes();render()}));
+function atualizarFiltroCurvas(){
+ state.page=0;
+ logisticsPage=0;
+ render();
+ if(!$("suggestions").classList.contains("hidden"))renderSugestoes();
+}
+document.querySelectorAll("[data-abc-filter]").forEach(botao=>botao.addEventListener("click",()=>{
+ curvasSelecionadas.clear();
+ if(botao.dataset.abcFilter)curvasSelecionadas.add(botao.dataset.abcFilter);
+ atualizarFiltroCurvas();
+}));
+document.querySelectorAll("input[data-curva]").forEach(campo=>campo.addEventListener("change",()=>{
+ if(campo.checked)curvasSelecionadas.add(campo.dataset.curva);
+ else curvasSelecionadas.delete(campo.dataset.curva);
+ atualizarFiltroCurvas();
+}));
 $("offlineDownload").addEventListener("click",baixarVersaoOffline);
 $("erpFields").addEventListener("change",e=>{const c=e.target.closest("input[data-campo]");if(!c)return;const campo=CAMPOS_ERP.find(x=>x.id===c.dataset.campo);if(!campo||campo.fixo||(campo.depende&&!campoMarcado(campo.depende)))return;state.config={...state.config,campos:{...state.config.campos,[campo.id]:c.checked}};recalcularCampos();notice(`Campo ${campo.seq} · ${campo.nome} ${c.checked?"marcado":"desmarcado"}. Produtos recalculados.`,"ok")});
 $("logisticsPrev").addEventListener("click",()=>{if(logisticsPage>0){logisticsPage--;renderLogistics()}});
