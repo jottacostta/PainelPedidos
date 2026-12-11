@@ -14,6 +14,7 @@ O painel **Campos do ERP ESTATÍSTICA** lista os campos do relatório com uma ca
 | 001 · Valor Venda | Curva ABC por faturamento. Com o 003, calcula a margem. | Curva ABC por caixas vendidas. Sem margem. |
 | 002 · Quantidade Vendida em Unidade | Obrigatório. | — |
 | 003 · Custo Venda | Valor da caixa = custo da venda ÷ caixas vendidas. Com o 001, calcula a margem. | Valor da caixa do MIX. Sem margem. |
+| 035 · Dias de venda | A média diária de cada item usa a quantidade de dias em que ele vendeu. Isso altera os pedidos CD e Direto e os indicadores de cobertura. | A média diária usa o período de vendas configurado, também usado se o valor do item estiver vazio, zerado ou inválido. |
 | 049 · Estoque em Unidade | Obrigatório. | — |
 | 052 · Estoque a Custo com ICMS | Indicador **Estoque a custo** com a soma dos produtos exibidos, incluindo estoques negativos, como no total do ERP. | Indicador sem valor. |
 | 153 · Pedidos Pendentes (CX) | Pendências descontadas do pedido. | Pendência considerada zero no pedido, no filtro DIRETO e no acompanhamento. |
@@ -33,25 +34,32 @@ Na tabela, a coluna CD CX mostra `-*-` para esses itens, para diferenciar do CD 
 
 - Com o campo 001 marcado, a curva usa o valor vendido. Sem ele, usa o volume vendido em caixas, calculado dividindo as unidades vendidas pela quantidade por caixa. Os HOSTs são ordenados do maior para o menor volume. A curva A preenche o acumulado até o corte de 80%, e a B até 95%. O item que alcança ou ultrapassa um corte fica na classe que estava sendo preenchida. A curva C reúne o restante.
 - Ao aplicar filtro operacional ou de fornecedor, a classificação e as quantidades são recalculadas dentro desse grupo. Os botões A, B e C exibem os respectivos subconjuntos. A busca textual restringe os resultados exibidos.
-- A cobertura padrão é de 7 dias para A, 10 para B e 14 para C, considerando um período de vendas de 30 dias. Os quatro parâmetros podem ser ajustados no painel.
+- A meta padrão de cobertura é de 7 dias para A, 10 para B e 14 para C. O período de vendas (30 dias por padrão) é a base da média quando não há um valor válido e ativo no 035. Os quatro parâmetros podem ser ajustados no painel. Com o 035, a cobertura é estimada no ritmo dos dias em que houve venda, não necessariamente em dias corridos.
 
 ## Reposição e acompanhamento
 
 ### Pedido final automático
 
-1. Venda média diária em caixas = unidades vendidas ÷ unidades por caixa ÷ dias de venda.
-2. Cobertura ABC em caixas = venda média diária × dias da curva.
-3. Exposição e pulmão em caixas = venda média diária × 2. Um dia abastece a gôndola e o outro fica como reserva no depósito da loja. Esse cálculo substitui a consulta à base PART GON.
-4. Pedido bruto em caixas = cobertura ABC + exposição e pulmão − estoque da loja em caixas − pendências − trânsito. Pendências e trânsito entram só quando os campos 153 e 154 estão marcados.
+1. Venda média diária em caixas = unidades vendidas ÷ unidades por caixa ÷ dias usados na média. Se o 035 estiver marcado e informar um inteiro positivo, use os dias com venda do item. Caso contrário, use o período de vendas configurado.
+2. Meta ABC em caixas = venda média diária × dias da curva. O 035 altera a média, não a letra da curva nem a meta de dias configurada.
+3. Para um item com venda no período, o **Pedido CD** parte da meta ABC e desconta o estoque da loja e o trânsito. Se houver pedido pendente, a sugestão automática é zero. A exposição e o pulmão são calculados à parte (média diária × 2) e não são somados à sugestão automática.
+4. Para um item com venda no período, o **Pedido Direto** desconta o trânsito da meta ABC, sem descontar o estoque atual da loja. Se houver pedido pendente, a sugestão automática também é zero. Pendência e trânsito só entram com os campos 153 e 154 ativos.
 
-Para um item A com 360 unidades vendidas em 30 dias e 12 unidades por caixa, a média é de 1 caixa por dia. Com 36 unidades na loja, 1 caixa pendente e 2 em trânsito, o pedido final é **7 + 2 − 3 − 1 − 2 = 3 caixas**.
+**Exemplo com e sem o 035:** um item da curva A vendeu 360 unidades no período, em 12 dias com venda. A caixa leva 12 unidades, há 36 unidades na loja (3 caixas), sem pendência ou trânsito. Para o exemplo de CD, há 30 caixas disponíveis no depósito. A meta A é de 7 dias, e o período configurado é de 30 dias.
 
-O painel arredonda resultados positivos para cima e negativos para baixo. Ao restaurar um backup antigo, recalcula a parcela de exposição e pulmão com o período de vendas restaurado.
+| Cálculo | 035 ativo (12 dias com venda) | Sem 035 (30 dias do período) |
+| --- | ---: | ---: |
+| Venda média | 30 ÷ 12 = 2,5 cx/dia | 30 ÷ 30 = 1 cx/dia |
+| Meta para 7 dias | 17,5 cx | 7 cx |
+| Pedido CD | 17,5 − 3 = 14,5 → **15 cx** | 7 − 3 = **4 cx** |
+| Pedido Direto (se o item for de fornecedor direto) | 17,5 → **18 cx** | **7 cx** |
+
+Nos exemplos, a quantidade positiva é arredondada para cima porque o item é comprado em caixas fechadas.
 
 ### Regras operacionais
 
 - Estoque do CD zerado (`00 x 001,0 + 000`) gera a situação **RUPTURA CD**, com pedido final e sugestão zerados. A edição fica indisponível nessa situação.
-- O pedido considera necessidade de cobertura e área de venda, estoque da loja, pendências e trânsito. Quando o cálculo é negativo, a coluna **Alertas** detalha esses componentes e estima quantos dias de venda o excedente representa, desde que exista média de venda positiva. A sugestão de reposição é zero nesse caso.
+- O pedido considera meta de cobertura, estoque da loja, pendências e trânsito. Quando o cálculo é negativo, a coluna **Alertas** detalha esses componentes e estima quantos dias de venda o excedente representa, desde que exista média de venda positiva. A sugestão de reposição é zero nesse caso.
 - O operador pode ajustar manualmente o pedido com uma quantidade inteira de caixas igual ou maior que zero. A impressão atualiza as sugestões com os pedidos e filtros atuais.
 - A janela de edição tem uma calculadora com + − × ÷ e parênteses. Os atalhos inserem na conta a sugestão do sistema, a venda por dia, o estoque da loja e pendente mais trânsito, todos em caixas, e a divisão pelas unidades por caixa. **Usar no pedido** leva o resultado ao campo, arredondado para cima e nunca abaixo de zero. O pedido só muda ao tocar em **Aplicar**.
 - O acompanhamento reúne itens com pendência ou trânsito acima de zero, mostra totais em caixas e tem impressão própria. O CSV exporta a revisão de produtos conforme os filtros ativos.
