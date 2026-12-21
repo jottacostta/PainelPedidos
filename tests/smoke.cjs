@@ -25,6 +25,10 @@ function produtosSelecao() {
 }
 
 async function restaurarSelecao(page, extra = {}) {
+  // Zera o aviso antes de restaurar: testes anteriores já deixam "Backup
+  // restaurado" na tela, o que faria o waitForFunction resolver na hora
+  // (condição já verdadeira) e ler o estado antes do novo render.
+  await page.evaluate(() => { const n = document.querySelector('#notice'); if (n) n.textContent = ''; });
   await page.locator('#backupFile').setInputFiles({
     name:'sel.json', mimeType:'application/json',
     buffer:Buffer.from(JSON.stringify({products:produtosSelecao(), ...extra})),
@@ -73,6 +77,46 @@ async function checkSelecaoBackup(page) {
   await restaurarSelecao(page);
   assert.equal(await page.locator('#selCount').innerText(), '0 marcados');
   console.log('PASS seleção: persistência no backup JSON');
+}
+
+async function checkSelecaoLimpaSugestao(page) {
+  await restaurarSelecao(page);
+  await page.locator('#suggestBtn').click();
+  assert.equal(await page.locator('#suggestions').isVisible(), true);
+  await page.locator('#clearSelBtn').click();
+  assert.equal(await page.locator('#suggestions').isVisible(), false);
+  // "Marcar todos" também limpa a sugestão exibida
+  await page.locator('#suggestBtn').click();
+  assert.equal(await page.locator('#suggestions').isVisible(), true);
+  await page.locator('#selectAllBtn').click();
+  assert.equal(await page.locator('#suggestions').isVisible(), false);
+  await page.locator('#clearSelBtn').click();
+  console.log('PASS seleção: Marcar/Limpar limpam a sugestão exibida');
+}
+
+async function checkSelecaoCsv(page) {
+  await restaurarSelecao(page);
+  const baixar = async () => {
+    const dl = page.waitForEvent('download');
+    await page.locator('#exportBtn').click();
+    const download = await dl;
+    const chunks = [];
+    for await (const chunk of await download.createReadStream()) chunks.push(chunk);
+    return Buffer.concat(chunks).toString('utf8');
+  };
+  await page.locator('#rows input.sel[data-host="700001"]').check();
+  await page.locator('#onlySelected').check();
+  let csv = await baixar();
+  assert.match(csv, /700001/);
+  assert.doesNotMatch(csv, /700000/);
+  assert.doesNotMatch(csv, /700002/);
+  // chave desligada: CSV volta a trazer todos os filtrados
+  await page.locator('#onlySelected').uncheck();
+  csv = await baixar();
+  assert.match(csv, /700000/);
+  assert.match(csv, /700002/);
+  await page.locator('#clearSelBtn').click();
+  console.log('PASS seleção: CSV respeita a seleção');
 }
 
 async function checkManualCalculator(page) {
@@ -1016,6 +1060,8 @@ async function checkViewport(browser, width) {
     await checkSelecaoControles(page);
     await checkSelecaoSugestao(page);
     await checkSelecaoBackup(page);
+    await checkSelecaoLimpaSugestao(page);
+    await checkSelecaoCsv(page);
     await page.close();
   } finally {
     await browser.close();
