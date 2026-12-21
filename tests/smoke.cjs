@@ -64,6 +64,17 @@ async function checkSelecaoSugestao(page) {
   console.log('PASS seleção: sugestão restrita aos marcados');
 }
 
+async function checkSelecaoBackup(page) {
+  await restaurarSelecao(page, { selecionados: ['700001'] });
+  assert.equal(await page.locator('#rows input.sel[data-host="700001"]').isChecked(), true);
+  assert.equal(await page.locator('#rows input.sel[data-host="700000"]').isChecked(), false);
+  assert.equal(await page.locator('#selCount').innerText(), '1 marcados');
+  // backup antigo sem o campo não quebra e zera a seleção
+  await restaurarSelecao(page);
+  assert.equal(await page.locator('#selCount').innerText(), '0 marcados');
+  console.log('PASS seleção: persistência no backup JSON');
+}
+
 async function checkManualCalculator(page) {
   await page.locator('#baseFile').setInputFiles({
     name: 'bases-calc.json', mimeType: 'application/json',
@@ -1004,6 +1015,7 @@ async function checkViewport(browser, width) {
     }
     await checkSelecaoControles(page);
     await checkSelecaoSugestao(page);
+    await checkSelecaoBackup(page);
     await page.close();
   } finally {
     await browser.close();
