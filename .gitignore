@@ -16,3 +16,5 @@ Thumbs.db
 !.env.example
 .vscode/
 .idea/
+.superpowers/
+node_modules/
