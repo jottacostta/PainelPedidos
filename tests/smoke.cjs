@@ -75,6 +75,46 @@ async function checkSelecaoBackup(page) {
   console.log('PASS seleção: persistência no backup JSON');
 }
 
+async function checkSelecaoLimpaSugestao(page) {
+  await restaurarSelecao(page);
+  await page.locator('#suggestBtn').click();
+  assert.equal(await page.locator('#suggestions').isVisible(), true);
+  await page.locator('#clearSelBtn').click();
+  assert.equal(await page.locator('#suggestions').isVisible(), false);
+  // "Marcar todos" também limpa a sugestão exibida
+  await page.locator('#suggestBtn').click();
+  assert.equal(await page.locator('#suggestions').isVisible(), true);
+  await page.locator('#selectAllBtn').click();
+  assert.equal(await page.locator('#suggestions').isVisible(), false);
+  await page.locator('#clearSelBtn').click();
+  console.log('PASS seleção: Marcar/Limpar limpam a sugestão exibida');
+}
+
+async function checkSelecaoCsv(page) {
+  await restaurarSelecao(page);
+  const baixar = async () => {
+    const dl = page.waitForEvent('download');
+    await page.locator('#exportBtn').click();
+    const download = await dl;
+    const chunks = [];
+    for await (const chunk of await download.createReadStream()) chunks.push(chunk);
+    return Buffer.concat(chunks).toString('utf8');
+  };
+  await page.locator('#rows input.sel[data-host="700001"]').check();
+  await page.locator('#onlySelected').check();
+  let csv = await baixar();
+  assert.match(csv, /700001/);
+  assert.doesNotMatch(csv, /700000/);
+  assert.doesNotMatch(csv, /700002/);
+  // chave desligada: CSV volta a trazer todos os filtrados
+  await page.locator('#onlySelected').uncheck();
+  csv = await baixar();
+  assert.match(csv, /700000/);
+  assert.match(csv, /700002/);
+  await page.locator('#clearSelBtn').click();
+  console.log('PASS seleção: CSV respeita a seleção');
+}
+
 async function checkManualCalculator(page) {
   await page.locator('#baseFile').setInputFiles({
     name: 'bases-calc.json', mimeType: 'application/json',
@@ -1016,6 +1056,8 @@ async function checkViewport(browser, width) {
     await checkSelecaoControles(page);
     await checkSelecaoSugestao(page);
     await checkSelecaoBackup(page);
+    await checkSelecaoLimpaSugestao(page);
+    await checkSelecaoCsv(page);
     await page.close();
   } finally {
     await browser.close();
