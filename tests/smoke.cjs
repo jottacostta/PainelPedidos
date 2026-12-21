@@ -16,6 +16,34 @@ async function checkInvalidERP(page) {
   assert.equal(await page.locator('#erpFile').inputValue(), '');
 }
 
+function produtosSelecao() {
+  return Array.from({length:3},(_,i)=>({
+    codigo:String(700000+i), descricao:'Sel '+(i+1), vendaUnidade:30, estoqueLojaUnidade:0,
+    estoqueCDCaixa:20, quantidadeCaixa:1, pendenteCaixa:0, transitoCaixa:0, abc:'A',
+    pasta:'LIMPEZA', valorCaixa:10, alertasCadastro:[],
+  }));
+}
+
+async function restaurarSelecao(page, extra = {}) {
+  await page.locator('#backupFile').setInputFiles({
+    name:'sel.json', mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({products:produtosSelecao(), ...extra})),
+  });
+  await page.waitForFunction(() => document.querySelector('#notice').textContent.includes('Backup restaurado'));
+}
+
+async function checkSelecaoControles(page) {
+  await restaurarSelecao(page);
+  assert.equal(await page.locator('#selCount').innerText(), '0 marcados');
+  await page.locator('#rows input.sel[data-host="700000"]').check();
+  assert.equal(await page.locator('#selCount').innerText(), '1 marcados');
+  await page.locator('#selectAllBtn').click();
+  assert.equal(await page.locator('#selCount').innerText(), '3 marcados');
+  await page.locator('#clearSelBtn').click();
+  assert.equal(await page.locator('#selCount').innerText(), '0 marcados');
+  console.log('PASS seleção: checkbox, contador, marcar todos e limpar');
+}
+
 async function checkManualCalculator(page) {
   await page.locator('#baseFile').setInputFiles({
     name: 'bases-calc.json', mimeType: 'application/json',
@@ -95,7 +123,7 @@ async function checkBackupAndLogistics(page) {
   assert.match(await pendente.innerText(), /RUPTURA TEMPORÁRIA/);
   const order = page.locator('#rows tr').filter({ hasText: 'DELTA' });
   assert.equal(await order.locator('.order-column').innerText(), '7');
-  assert.deepEqual((await order.locator('td').allTextContents()).slice(13,16), ['0','9','9']);
+  assert.deepEqual((await order.locator('td').allTextContents()).slice(14,17), ['0','9','9']);
   assert.doesNotMatch(await order.locator('.product-alerts').innerText(), /SEM PART GON/);
   await page.locator('#suggestBtn').click();
   assert.equal(await page.locator('#suggestionRows tr').filter({ hasText: '1730883' }).count(), 0);
@@ -105,7 +133,7 @@ async function checkBackupAndLogistics(page) {
   await order.locator('[data-edit-code]').click();
   await page.locator('#manualEditValue').fill('3');
   await page.locator('#saveManualEdit').click();
-  assert.deepEqual((await order.locator('td').allTextContents()).slice(13,16), ['0','4','4']);
+  assert.deepEqual((await order.locator('td').allTextContents()).slice(14,17), ['0','4','4']);
   await page.locator('#search').fill('DELTA');
   await page.evaluate(() => {
     window.print = () => {
@@ -163,7 +191,7 @@ async function checkBackupAndLogistics(page) {
   assert.equal(await order.locator('.order-column').innerText(), '7');
   await page.locator('#hideZero').uncheck();
   await page.locator('[data-filter="MATRIZ"]').click();
-  assert.deepEqual(await page.locator('#rows tr td:first-child').allTextContents(), ['1730883']);
+  assert.deepEqual(await page.locator('#rows tr td:nth-child(2)').allTextContents(), ['1730883']);
 }
 
 async function checkRuptureCD(page) {
@@ -194,10 +222,10 @@ async function checkRuptureCD(page) {
 
   const zero = page.locator('#rows tr').filter({ hasText: 'CD ESGOTADO' });
   const available = page.locator('#rows tr').filter({ hasText: 'CD COM ESTOQUE' });
-  assert.equal(await zero.locator('td').nth(5).innerText(), 'RUPTURA CD');
+  assert.equal(await zero.locator('td').nth(6).innerText(), 'RUPTURA CD');
   assert.equal(await zero.locator('td.order-column').innerText(), '0');
   assert.equal(await zero.locator('[data-edit-code]').count(), 0);
-  assert.equal(await available.locator('td').nth(5).innerText(), 'FALTA');
+  assert.equal(await available.locator('td').nth(6).innerText(), 'FALTA');
 
   await available.locator('[data-edit-code]').click();
   await page.locator('#manualEditValue').fill('5');
@@ -306,10 +334,10 @@ async function checkERPBoxSize(page) {
   await page.waitForFunction(() => document.querySelector('#notice').textContent.includes('ERP importado: 4'));
   const rows = await page.locator('#rows tr').evaluateAll(items =>
     items.map(row => Array.from(row.cells, cell => cell.textContent)));
-  assert.deepEqual(rows.map(row => row[7]), ['12 Cx', '24 Cx', '0', '0']);
-  assert.deepEqual(rows.map(row => row[9]), ['5', '1', '—', '—']);
-  assert.match(rows[2][12], /QUANTIDADE POR CAIXA DIVERGENTE NO ERP/);
-  assert.match(rows[3][12], /QUANTIDADE POR CAIXA INVÁLIDA NO ERP/);
+  assert.deepEqual(rows.map(row => row[8]), ['12 Cx', '24 Cx', '0', '0']);
+  assert.deepEqual(rows.map(row => row[10]), ['5', '1', '—', '—']);
+  assert.match(rows[2][13], /QUANTIDADE POR CAIXA DIVERGENTE NO ERP/);
+  assert.match(rows[3][13], /QUANTIDADE POR CAIXA INVÁLIDA NO ERP/);
 }
 
 async function checkDynamicABC(page) {
@@ -345,18 +373,18 @@ async function checkDynamicABC(page) {
 
   await importReport();
   const rows = await page.locator('#rows tr').evaluateAll(items =>
-    items.map(row => [row.cells[0].textContent, row.cells[8].textContent, row.cells[9].textContent]));
+    items.map(row => [row.cells[1].textContent, row.cells[9].textContent, row.cells[10].textContent]));
   assert.deepEqual(rows, products.map(({ id, curve, order }) => [id, curve, order]));
   assert.equal(await page.locator('#abcCountA').innerText(), '1');
   assert.equal(await page.locator('#abcCountB').innerText(), '1');
   assert.equal(await page.locator('#abcCountC').innerText(), '2');
   await page.locator('[data-abc-filter="A"]').click();
-  assert.equal(await page.locator('#rows td').first().innerText(), '203');
+  assert.equal(await page.locator('#rows td:nth-child(2)').first().innerText(), '203');
 
   products[0].sales = 960;
   products[2].sales = 60;
   await importReport();
-  assert.equal(await page.locator('#rows td').first().innerText(), '201');
+  assert.equal(await page.locator('#rows td:nth-child(2)').first().innerText(), '201');
 }
 
 async function checkInferredFolders(page) {
@@ -395,7 +423,7 @@ async function checkInferredFolders(page) {
   await page.waitForFunction(() => document.querySelector('#notice').textContent.includes('ERP importado: 5'));
 
   const rows = await page.locator('#rows tr').evaluateAll(items =>
-    items.map(row => [row.cells[6].querySelector("select")?.value ?? row.cells[6].textContent, row.cells[12].textContent]));
+    items.map(row => [row.cells[7].querySelector("select")?.value ?? row.cells[7].textContent, row.cells[13].textContent]));
   assert.deepEqual(rows.map(row => row[0]), ['LIMPEZA', 'LIMPEZA', '', 'LIMPEZA', 'BEBIDAS']);
   assert.match(rows[0][1], /SEM CADASTRO MIX.*PASTA CLASSIFICADA POR SEMELHANÇA/);
   assert.match(rows[1][1], /PASTA CLASSIFICADA POR SEMELHANÇA/);
@@ -404,7 +432,7 @@ async function checkInferredFolders(page) {
   assert.match(rows[4][1], /PASTA CLASSIFICADA POR SEMELHANÇA/);
 
   await page.locator('[data-filter="LIMPEZA"]').click();
-  assert.deepEqual(await page.locator('#rows tr td:first-child').allTextContents(), ['311', '312', '314']);
+  assert.deepEqual(await page.locator('#rows tr td:nth-child(2)').allTextContents(), ['311', '312', '314']);
   await page.locator('#suggestBtn').click();
   const suggestions = await page.locator('#suggestionRows').innerText();
   assert.match(suggestions, /AMACIANTE COMFORT SEM PASTA/);
@@ -440,7 +468,7 @@ async function checkScopedABC(page) {
   });
   await page.waitForFunction(() => document.querySelector('#notice').textContent.includes('Backup restaurado'));
 
-  const hosts = () => page.locator('#rows tr td:first-child').allTextContents();
+  const hosts = () => page.locator('#rows tr td:nth-child(2)').allTextContents();
   await page.locator('[data-abc-filter="A"]').click();
   assert.deepEqual(await hosts(), ['501']);
   await page.locator('[data-filter="PERFUMARIA"]').click();
@@ -517,8 +545,8 @@ async function checkERPFields(page) {
   await page.locator('#erpFile').setInputFiles({ name: 'campos.xls', mimeType: 'text/tab-separated-values', buffer: Buffer.from(report, 'latin1') });
   await page.waitForFunction(() => document.querySelector('#notice').textContent.includes('ERP importado: 5'));
   await page.locator('#hideZero').uncheck();
-  const row = async host => page.locator('#rows tr').filter({ has: page.locator('td:first-child', { hasText: new RegExp('^' + host + '$') }) });
-  const cells = async host => (await row(host)).locator('td').allTextContents();
+  const row = async host => page.locator('#rows tr').filter({ has: page.locator('td:nth-child(2)', { hasText: new RegExp('^' + host + '$') }) });
+  const cells = async host => (await (await row(host)).locator('td').allTextContents()).slice(1);
   const field = id => page.locator(`#erpFields input[data-campo="${id}"]`);
 
   // Todos marcados: ABC por faturamento, valor pelo custo, margem e estoque a custo.
@@ -667,7 +695,7 @@ async function checkFaltaEPasta(page) {
   assert.equal(await page.locator('#rows tr').count(), 4);
   for (const [host, situacao] of [['900100', 'RUPTURA TEMPORÁRIA'], ['900101', 'RUPTURA TEMPORÁRIA'], ['900102', 'FALTA'], ['900104', 'RUPTURA TEMPORÁRIA']]) {
     const linha = page.locator('#rows tr').filter({ has: page.getByText(host, { exact: true }) });
-    assert.equal(await linha.locator('td').nth(5).innerText(), situacao);
+    assert.equal(await linha.locator('td').nth(6).innerText(), situacao);
   }
   await page.getByLabel('Pasta do produto 900100').selectOption('LIMPEZA');
   await page.locator('[data-filter="LIMPEZA"]').click();
@@ -718,7 +746,7 @@ async function checkFaltaEPasta(page) {
   await page.locator('#erpFile').setInputFiles(path.join(__dirname, 'pastas.xlsx'));
   await page.waitForFunction(() => document.querySelector('#notice').textContent.includes('ERP importado: 2'));
   assert.equal(await pasta.inputValue(), 'LIMPEZA');
-  assert.equal(await page.locator('#rows tr').filter({hasText:'900101'}).locator('td').nth(6).innerText(), 'ERP OFICIAL');
+  assert.equal(await page.locator('#rows tr').filter({hasText:'900101'}).locator('td').nth(7).innerText(), 'ERP OFICIAL');
 }
 
 async function checkExcesso(page) {
@@ -859,19 +887,19 @@ async function checkViewport(browser, width) {
     await page.locator('#hideZero').uncheck();
     assert.equal((await page.locator('#kProducts').innerText()).trim(), '3');
     assert.deepEqual(await page.locator('#products th').allTextContents(), [
-      'HOST', 'DESCRIÇÃO', 'VENDA (UN/Kg)', 'ESTOQUE (UN/Kg)', 'CD (Kg/Cx)', 'SITUAÇÃO',
+      '', 'HOST', 'DESCRIÇÃO', 'VENDA (UN/Kg)', 'ESTOQUE (UN/Kg)', 'CD (Kg/Cx)', 'SITUAÇÃO',
       'PASTA', 'CX/CAIXA', 'ABC', 'PEDIDO CD', 'FORNECEDOR', 'MARGEM', 'ALERTAS', 'COBERTURA ESTOQUE (DIAS)', 'COBERTURA PEDIDO (DIAS)', 'ESTOQUE + PEDIDO (DIAS)', 'PEDIDO DIRETO', 'DIAS COM VENDA',
     ]);
     const firstProduct = page.locator('#rows tr').first();
     const cells = await firstProduct.locator('td').allTextContents();
-    assert.equal(cells.length, 18);
+    assert.equal(cells.length, 19);
+    assert.equal(cells[18], '—');
+    assert.equal(cells[1], '384667');
+    assert.equal(cells[8], '1 Kg');
+    assert.deepEqual(cells.slice(3, 7), ['10 Kg', '0 Kg', '0', 'RUPTURA CD']);
+    assert.equal(cells[10], '0');
     assert.equal(cells[17], '—');
-    assert.equal(cells[0], '384667');
-    assert.equal(cells[7], '1 Kg');
-    assert.deepEqual(cells.slice(2, 6), ['10 Kg', '0 Kg', '0', 'RUPTURA CD']);
-    assert.equal(cells[9], '0');
-    assert.equal(cells[16], '—');
-    assert.equal(await firstProduct.locator('td:nth-child(10).order-column').count(), 1);
+    assert.equal(await firstProduct.locator('td:nth-child(11).order-column').count(), 1);
 
     for (const curve of ['A', '']) {
       const filter = page.locator('[data-abc-filter="' + curve + '"]');
@@ -924,7 +952,7 @@ async function checkViewport(browser, width) {
 }
 
 (async () => {
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ headless: true, ...(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}) });
   try {
     for (const width of [320, 390, 768, 1366, 1920]) {
       await checkViewport(browser, width);
@@ -943,15 +971,18 @@ async function checkViewport(browser, width) {
     assert.equal(await page.locator('#suggestionRows tr').count(),120);
     assert.equal(await page.locator('#kBoxes').innerText(),'420 Kg + 60 Cx');
     assert.match(await page.locator('#suggestionSummary').innerText(),/420 Kg \+ 60 Cx/);
-    const pdf = await page.pdf({preferCSSPageSize:true});
-    const texto = require('node:child_process').execFileSync('pdftotext',['-layout','-','-'],{input:pdf,encoding:'utf8'});
-    const folhas = texto.split('\f').filter(folha => folha.trim());
-    assert(folhas.length >= 3);
-    for(const folha of folhas){
-      assert.equal(folha.match(/Responsável pela conferência/g)?.length,1);
-      assert.equal(folha.match(/Digitado no CPD por/g)?.length,1);
-      assert(folha.lastIndexOf('Produto ') < folha.indexOf('Responsável pela conferência'));
+    if (process.env.SKIP_PDF !== '1') {
+      const pdf = await page.pdf({preferCSSPageSize:true});
+      const texto = require('node:child_process').execFileSync('pdftotext',['-layout','-','-'],{input:pdf,encoding:'utf8'});
+      const folhas = texto.split('\f').filter(folha => folha.trim());
+      assert(folhas.length >= 3);
+      for(const folha of folhas){
+        assert.equal(folha.match(/Responsável pela conferência/g)?.length,1);
+        assert.equal(folha.match(/Digitado no CPD por/g)?.length,1);
+        assert(folha.lastIndexOf('Produto ') < folha.indexOf('Responsável pela conferência'));
+      }
     }
+    await checkSelecaoControles(page);
     await page.close();
   } finally {
     await browser.close();
