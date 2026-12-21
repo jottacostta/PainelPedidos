@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## V24 — seleção manual de produtos para a impressão
+
+- [PR #66](https://github.com/jottacostta/PainelPedidos/pull/66) e [PR #67](https://github.com/jottacostta/PainelPedidos/pull/67). Caixa de marcar por produto na revisão, chave **"Imprimir só os marcados"** (que ainda cruza com os filtros vigentes), atalhos **"Marcar todos os filtrados"** / **"Limpar seleção"** com contador, seleção preservada no backup JSON da sessão e respeitada também na exportação CSV.
+
 ## V23 — layout responsivo do PainelPedidos
 
 - [PR #5](https://github.com/jottacostta/PainelPedidos/pull/5), commit `bfb64d2`. Reorganizou a importação, as sugestões, a revisão de produtos e os painéis recolhíveis para desktop e celular.
