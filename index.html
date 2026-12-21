@@ -1375,6 +1375,7 @@ window.addEventListener("beforeprint",()=>{
 });
 function renderSugestoes(){
  const arr=filtrarCurva(produtosPesquisados()).filter(p=>{
+  if(state.onlySelected&&!state.selecionados.has(p.codigo))return false;
   if(!(sugestaoAtual(p)>0))return false;
   if(temAjusteManual(p))return !$("onlyDirect").checked||fornecedorDireto(p);
   return atendeFiltrosDePedido(p)&&(!state.onlyRupture||emRuptura(p));

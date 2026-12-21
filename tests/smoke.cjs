@@ -44,6 +44,26 @@ async function checkSelecaoControles(page) {
   console.log('PASS seleção: checkbox, contador, marcar todos e limpar');
 }
 
+async function checkSelecaoSugestao(page) {
+  await restaurarSelecao(page);
+  await page.locator('#rows input.sel[data-host="700001"]').check();
+  await page.locator('#onlySelected').check();
+  await page.locator('#suggestBtn').click();
+  assert.equal(await page.locator('#suggestionRows tr').count(), 1);
+  assert.match(await page.locator('#suggestionRows').innerText(), /700001/);
+  // desligar a chave volta ao conjunto filtrado
+  await page.locator('#onlySelected').uncheck();
+  await page.locator('#suggestBtn').click();
+  assert.equal(await page.locator('#suggestionRows tr').count(), 3);
+  // chave ligada e nada marcado => sugestão vazia, sem erro
+  await page.locator('#onlySelected').check();
+  await page.locator('#clearSelBtn').click();
+  await page.locator('#suggestBtn').click();
+  assert.match(await page.locator('#suggestionRows').innerText(), /Nenhuma sugestão/);
+  await page.locator('#onlySelected').uncheck();
+  console.log('PASS seleção: sugestão restrita aos marcados');
+}
+
 async function checkManualCalculator(page) {
   await page.locator('#baseFile').setInputFiles({
     name: 'bases-calc.json', mimeType: 'application/json',
@@ -983,6 +1003,7 @@ async function checkViewport(browser, width) {
       }
     }
     await checkSelecaoControles(page);
+    await checkSelecaoSugestao(page);
     await page.close();
   } finally {
     await browser.close();
