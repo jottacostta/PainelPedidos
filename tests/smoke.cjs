@@ -25,6 +25,10 @@ function produtosSelecao() {
 }
 
 async function restaurarSelecao(page, extra = {}) {
+  // Zera o aviso antes de restaurar: testes anteriores já deixam "Backup
+  // restaurado" na tela, o que faria o waitForFunction resolver na hora
+  // (condição já verdadeira) e ler o estado antes do novo render.
+  await page.evaluate(() => { const n = document.querySelector('#notice'); if (n) n.textContent = ''; });
   await page.locator('#backupFile').setInputFiles({
     name:'sel.json', mimeType:'application/json',
     buffer:Buffer.from(JSON.stringify({products:produtosSelecao(), ...extra})),
