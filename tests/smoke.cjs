@@ -133,11 +133,6 @@ async function checkSelecaoTelaIgualImpressao(page) {
   // mudar uma marca invalida a sugestão que estava na tela
   await page.locator('#rows input.sel[data-host="700001"]').check();
   assert.equal(await page.locator('#suggestions').isVisible(), false);
-  // marcado que o filtro esconde é avisado no resumo
-  await page.locator('#search').fill('Sel 1');
-  await page.locator('#suggestBtn').click();
-  assert.match(await page.locator('#suggestionSummary').innerText(), /2 marcados, 1 no pedido/);
-  await page.locator('#search').fill('');
   // com a chave desligada, marcar não mexe na sugestão exibida
   await page.locator('#onlySelected').uncheck();
   await page.locator('#suggestBtn').click();
@@ -145,6 +140,43 @@ async function checkSelecaoTelaIgualImpressao(page) {
   await page.locator('#rows input.sel[data-host="700002"]').check();
   assert.equal(await page.locator('#suggestions').isVisible(), true);
   console.log('PASS seleção: tela igual à impressão e aviso de pedido parcial');
+}
+
+async function checkMarcadosVaoTodos(page) {
+  const products = produtosSelecao();
+  products[1].pasta = 'BEBIDAS';
+  products[2].estoqueLojaUnidade = 500; // estoque de sobra: pedido negativo, sugestão 0
+  await restaurarSelecao(page, { products, selecionados: products.map(p => p.codigo), onlySelected: true });
+  const sugeridos = () => page.locator('#suggestionRows td:nth-child(2)').allTextContents();
+  const todos = ['700000', '700001', '700002'];
+  // pesquisa, pasta e situação escondem da tabela, mas não tiram do pedido
+  await page.locator('[data-filter="BEBIDAS_BISCOITO"]').click();
+  await page.locator('#search').fill('Sel 2');
+  await page.locator('#hideFalta').check();
+  assert.equal(await page.locator('#rows input.sel').count(), 0);
+  await page.locator('#suggestBtn').click();
+  assert.deepEqual(await sugeridos(), todos);
+  assert.match(await page.locator('#suggestionSummary').innerText(), /^3 produtos.*1 com quantidade 0/);
+  const zerado = page.locator('#suggestionRows tr', { hasText: '700002' });
+  assert.equal(await zerado.locator('td').nth(6).innerText(), '0');
+  assert.match(await zerado.innerText(), /Marcado sem quantidade/);
+  assert.match(await page.locator('#printTitle').textContent(), /PRODUTOS MARCADOS/);
+  const dl = page.waitForEvent('download');
+  await page.locator('#exportBtn').click();
+  const csv = require('node:fs').readFileSync(await (await dl).path(), 'utf8');
+  for (const host of todos) assert(csv.includes(host), host);
+  await page.evaluate(() => { window.print = () => { window.dispatchEvent(new Event('beforeprint')); window.impresso = true; }; });
+  await page.locator('#printSuggestions').click();
+  assert.equal(await page.evaluate(() => window.impresso), true);
+  assert.deepEqual(await sugeridos(), todos);
+  // chave desligada: os filtros voltam a valer
+  await page.locator('#onlySelected').uncheck();
+  await page.locator('#suggestBtn').click();
+  assert.match(await page.locator('#suggestionRows').innerText(), /Nenhuma sugestão/);
+  await page.locator('#hideFalta').uncheck();
+  await page.locator('#search').fill('');
+  await page.locator('#filters button').first().click();
+  console.log('PASS seleção: todos os marcados vão para o pedido');
 }
 
 async function checkSelecaoChaveNoBackup(page) {
@@ -1184,6 +1216,7 @@ async function checkViewport(browser, width) {
     await checkSelecaoLimpaSugestao(page);
     await checkSelecaoCsv(page);
     await checkSelecaoTelaIgualImpressao(page);
+    await checkMarcadosVaoTodos(page);
     await checkSelecaoChaveNoBackup(page);
     await checkSelecaoZeraEmNovosDados(page);
     await checkSelecaoCsvVazio(page);
