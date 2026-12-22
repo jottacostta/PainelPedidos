@@ -2,6 +2,10 @@
 
 **Data:** 2026-12-21 · **Autor:** Claude · **Status:** aprovado pelo dono ("Isso mesmo", modo 1)
 
+> **Atualização na V25 (22/12/2026, a pedido do dono):** com a chave ligada, os marcados
+> não cruzam mais com os filtros. Todos entram no pedido, e quem não tem quantidade sai com 0.
+> A chave também passou a ir no backup JSON. O texto abaixo registra o desenho original da V24.
+
 ## Intenção e porquê
 Hoje a sugestão/impressão do pedido do CPD é 100% automática pelos filtros
 (pesquisa → filtros de pedido → Curva A/B/C → ruptura). O dono quer, na tela de
