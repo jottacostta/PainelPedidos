@@ -40,7 +40,7 @@ async function checkSelecaoControles(page) {
   await restaurarSelecao(page);
   assert.equal(await page.locator('#selCount').innerText(), '0 marcados');
   await page.locator('#rows input.sel[data-host="700000"]').check();
-  assert.equal(await page.locator('#selCount').innerText(), '1 marcados');
+  assert.equal(await page.locator('#selCount').innerText(), '1 marcado');
   await page.locator('#selectAllBtn').click();
   assert.equal(await page.locator('#selCount').innerText(), '3 marcados');
   await page.locator('#clearSelBtn').click();
@@ -72,7 +72,7 @@ async function checkSelecaoBackup(page) {
   await restaurarSelecao(page, { selecionados: ['700001'] });
   assert.equal(await page.locator('#rows input.sel[data-host="700001"]').isChecked(), true);
   assert.equal(await page.locator('#rows input.sel[data-host="700000"]').isChecked(), false);
-  assert.equal(await page.locator('#selCount').innerText(), '1 marcados');
+  assert.equal(await page.locator('#selCount').innerText(), '1 marcado');
   // backup antigo sem o campo não quebra e zera a seleção
   await restaurarSelecao(page);
   assert.equal(await page.locator('#selCount').innerText(), '0 marcados');
@@ -117,6 +117,127 @@ async function checkSelecaoCsv(page) {
   assert.match(csv, /700002/);
   await page.locator('#clearSelBtn').click();
   console.log('PASS seleção: CSV respeita a seleção');
+}
+
+// Salvar e limpar ficam num painel recolhível, que pode estar fechado.
+async function abrirPainelDe(page, seletor) {
+  await page.locator(seletor).evaluate(botao => { const painel = botao.closest('details'); if (painel) painel.open = true; });
+}
+
+async function checkSelecaoTelaIgualImpressao(page) {
+  await restaurarSelecao(page);
+  await page.locator('#rows input.sel[data-host="700000"]').check();
+  await page.locator('#onlySelected').check();
+  await page.locator('#suggestBtn').click();
+  assert.match(await page.locator('#printContext').textContent(), /PEDIDO PARCIAL: somente produtos marcados/);
+  // mudar uma marca invalida a sugestão que estava na tela
+  await page.locator('#rows input.sel[data-host="700001"]').check();
+  assert.equal(await page.locator('#suggestions').isVisible(), false);
+  // marcado que o filtro esconde é avisado no resumo
+  await page.locator('#search').fill('Sel 1');
+  await page.locator('#suggestBtn').click();
+  assert.match(await page.locator('#suggestionSummary').innerText(), /2 marcados, 1 no pedido/);
+  await page.locator('#search').fill('');
+  // com a chave desligada, marcar não mexe na sugestão exibida
+  await page.locator('#onlySelected').uncheck();
+  await page.locator('#suggestBtn').click();
+  assert.doesNotMatch(await page.locator('#printContext').textContent(), /PARCIAL/);
+  await page.locator('#rows input.sel[data-host="700002"]').check();
+  assert.equal(await page.locator('#suggestions').isVisible(), true);
+  console.log('PASS seleção: tela igual à impressão e aviso de pedido parcial');
+}
+
+async function checkSelecaoChaveNoBackup(page) {
+  await restaurarSelecao(page);
+  await page.locator('#rows input.sel[data-host="700001"]').check();
+  await page.locator('#onlySelected').check();
+  const dl = page.waitForEvent('download');
+  await abrirPainelDe(page, '#saveBtn');
+  await page.locator('#saveBtn').click();
+  const salvo = JSON.parse(require('node:fs').readFileSync(await (await dl).path(), 'utf8'));
+  // backup antigo, sem a chave, volta desligado
+  await restaurarSelecao(page);
+  assert.equal(await page.locator('#onlySelected').isChecked(), false);
+  await restaurarSelecao(page, salvo);
+  assert.equal(await page.locator('#onlySelected').isChecked(), true);
+  await page.locator('#suggestBtn').click();
+  assert.deepEqual(await page.locator('#suggestionRows td:nth-child(2)').allTextContents(), ['700001']);
+  console.log('PASS seleção: chave "só os marcados" volta com o backup');
+}
+
+async function checkSelecaoZeraEmNovosDados(page) {
+  const marcar = async () => {
+    await restaurarSelecao(page);
+    await page.locator('#selectAllBtn').click();
+    await page.locator('#onlySelected').check();
+  };
+  const zerado = async () => {
+    assert.equal(await page.locator('#selCount').innerText(), '0 marcados');
+    assert.equal(await page.locator('#onlySelected').isChecked(), false);
+  };
+  await marcar();
+  await page.locator('#erpFile').setInputFiles(path.join(__dirname, 'fixture-erp.xls'));
+  await page.waitForFunction(() => document.querySelector('#notice').textContent.includes('ERP importado'));
+  await zerado();
+  await marcar();
+  await abrirPainelDe(page, '#clearBtn');
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#clearBtn').click();
+  await page.waitForFunction(() => document.querySelector('#notice').textContent.includes('Dados processados limpos'));
+  await zerado();
+  console.log('PASS seleção: novo ERP e limpar dados zeram as marcas');
+}
+
+async function checkSelecaoCsvVazio(page) {
+  await restaurarSelecao(page);
+  await page.locator('#onlySelected').check();
+  let baixou = false;
+  const ouvir = () => { baixou = true; };
+  page.on('download', ouvir);
+  await page.locator('#exportBtn').click();
+  assert.match(await page.locator('#notice').innerText(), /Nenhum produto marcado/);
+  await page.waitForTimeout(300);
+  page.off('download', ouvir);
+  assert.equal(baixou, false);
+  await page.locator('#onlySelected').uncheck();
+  console.log('PASS seleção: CSV vazio avisa em vez de baixar');
+}
+
+async function checkSelecaoAcessivel(page) {
+  await restaurarSelecao(page);
+  const caixa = page.getByRole('checkbox', { name: 'Marcar Sel 1 (HOST 700000)' });
+  const alvo = await caixa.locator('xpath=..').boundingBox();
+  assert(alvo.width >= 44 && alvo.height >= 44, JSON.stringify(alvo));
+  // o estilo da descrição acompanha a coluna, que passou a ser a terceira
+  const larguras = await page.locator('#rows tr').first().evaluate(tr => [1, 2].map(i => getComputedStyle(tr.cells[i]).whiteSpace));
+  assert.deepEqual(larguras, ['nowrap', 'normal']);
+  console.log('PASS seleção: caixa com nome e área de toque');
+}
+
+async function checkOcultarFalta(page) {
+  const [falta, normal, ruptura] = produtosSelecao();
+  normal.estoqueLojaUnidade = 7;
+  normal.vendaUnidade = 90;
+  ruptura.estoqueCDCaixa = 0;
+  await page.locator('#backupFile').setInputFiles({ name:'falta.json', mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({products:[falta, normal, ruptura]})) });
+  await page.locator('#rows tr', { hasText: 'Sel 2' }).waitFor();
+  await page.waitForFunction(() => document.querySelector('#rows').rows[0].cells[6].textContent === 'FALTA');
+  await page.locator('#hideZero').uncheck();
+  const hosts = () => page.locator('#rows tr td:nth-child(2)').allTextContents();
+  const sugeridos = () => page.locator('#suggestionRows td:nth-child(2)').allTextContents();
+  assert.deepEqual(await hosts(), ['700000', '700001', '700002']);
+  await page.locator('#suggestBtn').click();
+  assert.deepEqual(await sugeridos(), ['700000', '700001']);
+  // sai da tabela e da sugestão aberta; RUPTURA CD continua
+  await page.getByLabel('Ocultar Falta', { exact: true }).check();
+  assert.deepEqual(await hosts(), ['700001', '700002']);
+  assert.deepEqual(await sugeridos(), ['700001']);
+  await page.locator('#hideFalta').uncheck();
+  assert.deepEqual(await hosts(), ['700000', '700001', '700002']);
+  assert.deepEqual(await sugeridos(), ['700000', '700001']);
+  await page.locator('#hideZero').check();
+  console.log('PASS filtro: Ocultar Falta');
 }
 
 async function checkManualCalculator(page) {
@@ -962,7 +1083,7 @@ async function checkViewport(browser, width) {
     await page.locator('#hideZero').uncheck();
     assert.equal((await page.locator('#kProducts').innerText()).trim(), '3');
     assert.deepEqual(await page.locator('#products th').allTextContents(), [
-      '', 'HOST', 'DESCRIÇÃO', 'VENDA (UN/Kg)', 'ESTOQUE (UN/Kg)', 'CD (Kg/Cx)', 'SITUAÇÃO',
+      'MARCAR', 'HOST', 'DESCRIÇÃO', 'VENDA (UN/Kg)', 'ESTOQUE (UN/Kg)', 'CD (Kg/Cx)', 'SITUAÇÃO',
       'PASTA', 'CX/CAIXA', 'ABC', 'PEDIDO CD', 'FORNECEDOR', 'MARGEM', 'ALERTAS', 'COBERTURA ESTOQUE (DIAS)', 'COBERTURA PEDIDO (DIAS)', 'ESTOQUE + PEDIDO (DIAS)', 'PEDIDO DIRETO', 'DIAS COM VENDA',
     ]);
     const firstProduct = page.locator('#rows tr').first();
@@ -1062,6 +1183,12 @@ async function checkViewport(browser, width) {
     await checkSelecaoBackup(page);
     await checkSelecaoLimpaSugestao(page);
     await checkSelecaoCsv(page);
+    await checkSelecaoTelaIgualImpressao(page);
+    await checkSelecaoChaveNoBackup(page);
+    await checkSelecaoZeraEmNovosDados(page);
+    await checkSelecaoCsvVazio(page);
+    await checkSelecaoAcessivel(page);
+    await checkOcultarFalta(page);
     await page.close();
   } finally {
     await browser.close();
