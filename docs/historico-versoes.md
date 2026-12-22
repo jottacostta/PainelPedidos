@@ -2,7 +2,7 @@
 
 ## Regra de numeração
 
-Cada atualização do painel avança uma versão: depois da V25 vem a V26, depois a V27, e assim por diante. A mesma PR atualiza o número no rodapé do `index.html`, no título do README e neste histórico. Decisão do dono em 22/12/2026.
+Cada atualização do painel avança uma versão: depois da V25 vem a V26, depois a V27, e assim por diante. A mesma PR atualiza o número no rodapé do `index.html`, no título do README e neste histórico. Novidades e melhorias prontas ao mesmo tempo vão juntas em uma só PR e uma só versão. Decisão do dono em 22/12/2026.
 
 ## V25 — Ocultar Falta e pedido só com os marcados
 
@@ -13,6 +13,7 @@ Cada atualização do painel avança uma versão: depois da V25 vem a V26, depoi
 - O backup JSON guarda também a chave. Importar outro ERP ESTATÍSTICA ou limpar os dados zera as marcas e desliga a chave.
 - O CSV avisa quando não há produto marcado, em vez de baixar vazio.
 - Caixa de marcar maior no celular, coluna com o título MARCAR e estilo da DESCRIÇÃO de volta à coluna certa.
+- Melhorias que estavam em PRs separadas, reunidas aqui: classificação de biscoitos pela linha do produto ([#21](https://github.com/jottacostta/PainelPedidos/pull/21)), confirmação visível ao editar a pasta de um HOST ([#46](https://github.com/jottacostta/PainelPedidos/pull/46)), registro das PRs #23 a #25 neste histórico ([#26](https://github.com/jottacostta/PainelPedidos/pull/26)) e explicação do campo 035 ([#63](https://github.com/jottacostta/PainelPedidos/pull/63)).
 
 ## V24 — seleção manual de produtos para a impressão
 
