@@ -8,7 +8,7 @@ O ERP ESTATÍSTICA é lido como texto tabulado, decodificado em Windows-1252. O 
 
 ## Sessão e backup
 
-Ao abrir o painel, os produtos processados começam vazios. O backup JSON guarda produtos processados, parâmetros de cobertura e códigos da matriz. Ao restaurar o arquivo, o painel recalcula os pedidos com os parâmetros restaurados. Para reconstruir a curva ABC geral a partir das vendas, reimporte o ERP original. Edições manuais de pedido e seleções de filtro são mantidas em memória durante a sessão.
+Ao abrir o painel, os produtos processados começam vazios. O backup JSON guarda produtos processados, parâmetros de cobertura, códigos da matriz, produtos marcados e a chave **Imprimir só os marcados**. Ao restaurar o arquivo, o painel recalcula os pedidos com os parâmetros restaurados. Para reconstruir a curva ABC geral a partir das vendas, reimporte o ERP original. Edições manuais de pedido e os demais filtros são mantidas em memória durante a sessão.
 
 ## Validação
 
