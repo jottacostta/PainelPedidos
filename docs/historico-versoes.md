@@ -4,6 +4,11 @@
 
 Cada atualização do painel avança uma versão: depois da V25 vem a V26, depois a V27, e assim por diante. A mesma PR atualiza o número no rodapé do `index.html`, no título do README e neste histórico. Novidades e melhorias prontas ao mesmo tempo vão juntas em uma só PR e uma só versão. Decisão do dono em 22/12/2026.
 
+## V27 — Identidade institucional
+
+- Assinatura JCSOLUTIONS incorporada à interface e à cópia offline, com alternativa textual e preservação da identidade do painel.
+- A assinatura não aparece nas impressões CPD, nem altera pedidos, filtros ou CSV.
+
 ## V26 — Exportações CSV protegidas
 
 - Exportadores de pedidos e excesso neutralizam textos importados que possam ser interpretados como fórmulas por planilhas, inclusive espaços/controles antes do prefixo.
