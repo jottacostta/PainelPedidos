@@ -944,6 +944,9 @@ async function checkOfflineDownload(page) {
   assert(html.length > 1_000_000, 'cópia offline deve trazer as bases embutidas');
   assert.match(html, /id="embedded-base"/);
   assert.match(html, /<title>Painel de pedidos/);
+  const image = html.match(/alt="JCSOLUTIONS" src="data:image\/png;base64,([^"]+)"/);
+  assert(image, 'cópia offline preserva a assinatura');
+  assert.equal(require('node:crypto').createHash('sha256').update(Buffer.from(image[1], 'base64')).digest('hex'), 'd841f29a8fb933d9680c383f487c6e862822953ce55f735467e34071ef142ae4');
   await page.waitForFunction(() => document.querySelector('#notice').textContent.startsWith('Versão offline baixada'));
 }
 
@@ -1137,6 +1140,12 @@ async function checkViewport(browser, width) {
     );
     assert.match(await page.locator('#notice').innerText(), /^Bases internas carregadas/);
 
+    const signature = page.getByRole('img', { name: 'JCSOLUTIONS' });
+    await signature.scrollIntoViewIfNeeded();
+    assert(await signature.evaluate(async img => { await img.decode(); return img.naturalWidth > 0 && img.getBoundingClientRect().right <= innerWidth + 1; }));
+    await page.emulateMedia({ media: 'print' });
+    assert(await signature.isHidden(), 'marca não aparece no pedido impresso');
+    await page.emulateMedia({ media: 'screen' });
     const filterPanel = page.locator('.filters-panel');
     const filterToggle = filterPanel.locator('summary');
     assert.equal(await filterPanel.evaluate(element => element.open), true);
