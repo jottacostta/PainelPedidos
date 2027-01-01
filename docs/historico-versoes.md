@@ -4,6 +4,12 @@
 
 Cada atualização do painel avança uma versão: depois da V25 vem a V26, depois a V27, e assim por diante. A mesma PR atualiza o número no rodapé do `index.html`, no título do README e neste histórico. Novidades e melhorias prontas ao mesmo tempo vão juntas em uma só PR e uma só versão. Decisão do dono em 22/12/2026.
 
+## V26 — Exportações CSV protegidas
+
+- Exportadores de pedidos e excesso neutralizam textos importados que possam ser interpretados como fórmulas por planilhas, inclusive espaços/controles antes do prefixo.
+- Preserva sinais negativos de valores numéricos e quantitativos válidos, aspas, separadores, seleção e filtros existentes.
+- Regressão no navegador valida os dois downloads com dados fictícios e conserva a cobertura de impressão/CPD.
+
 ## V25 — Ocultar Falta e pedido só com os marcados
 
 - [PR #68](https://github.com/jottacostta/PainelPedidos/pull/68). — *Claude*
