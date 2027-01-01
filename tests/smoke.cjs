@@ -124,6 +124,51 @@ async function abrirPainelDe(page, seletor) {
   await page.locator(seletor).evaluate(botao => { const painel = botao.closest('details'); if (painel) painel.open = true; });
 }
 
+
+async function checkCsvSeguro(page) {
+  const baixar = async seletor => {
+    const dl = page.waitForEvent('download');
+    await page.locator(seletor).click();
+    const partes = [];
+    for await (const parte of await (await dl).createReadStream()) partes.push(parte);
+    return Buffer.concat(partes).toString('utf8');
+  };
+  const products = [
+    {...produtosSelecao()[0], descricao: '=1+1; "Caixa"', fornecedor: '\t@FORNECEDOR',
+      estoqueLojaUnidade: -4, valorVendaERP: -12.5, alertasCadastro: ['@IMPORTADO']},
+    {...produtosSelecao()[1], descricao: '-NOME DE PRODUTO'}
+  ];
+  await restaurarSelecao(page, { products, selecionados: ['700000'], onlySelected:true });
+  const csv=await baixar('#exportBtn');
+  assert.match(csv, /^﻿HOST;PRODUTO;FORNECEDOR;ABC;PASTA;VENDA;/);
+  assert(csv.includes('"700000";"\'=1+1; ""Caixa"""'));
+  assert(csv.includes('"\'\t@FORNECEDOR"'));
+  assert(csv.includes('"-4"'));
+  assert(csv.includes('"-12.5"'));
+  assert(!csv.includes('"700001";'));
+  assert(csv.includes("'@IMPORTADO"));
+  await page.locator('#onlySelected').uncheck();
+  const todas=await baixar('#exportBtn');
+  assert(todas.includes('"700001";"\'-NOME DE PRODUTO"'));
+  // O outro exportador lê o texto renderizado, inclusive códigos e descrições.
+  await restaurarSelecao(page, {products:[
+    {codigo:'700010', abc:'A', vendaUnidade:30, estoqueLojaUnidade:60,
+      quantidadeCaixa:1, descricao:'＠EXCESSO; "A"', estoqueCustoERP:3000, alertasCadastro:[]}
+  ]});
+  const painel=page.locator('#excessoPanel');
+  if(!(await painel.evaluate(el=>el.open)))await painel.locator('summary').click();
+  await page.locator('#excessoMinCx').fill('');
+  await page.locator('#excessoVenda').fill('');
+  await page.locator('#excessoDias').fill('0');
+  await page.locator('#excessoCurva').selectOption('');
+  await page.locator('#excessoMinValor').fill('');
+  const excesso=await baixar('#csvExcesso');
+  assert(excesso.includes('"700010";"\'＠EXCESSO; ""A"""'));
+  assert(excesso.includes('"TOTAL"'));
+  await painel.locator('summary').click();
+  console.log('PASS CSV: fórmulas neutralizadas nos dois exportadores, números negativos e seleção preservados');
+}
+
 async function checkSelecaoTelaIgualImpressao(page) {
   await restaurarSelecao(page);
   await page.locator('#rows input.sel[data-host="700000"]').check();
@@ -1220,6 +1265,7 @@ async function checkViewport(browser, width) {
     await checkSelecaoBackup(page);
     await checkSelecaoLimpaSugestao(page);
     await checkSelecaoCsv(page);
+    await checkCsvSeguro(page);
     await checkSelecaoTelaIgualImpressao(page);
     await checkMarcadosVaoTodos(page);
     await checkSelecaoChaveNoBackup(page);
